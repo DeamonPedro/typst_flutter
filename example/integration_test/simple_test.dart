@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:typst_flutter/typst_flutter.dart';
@@ -109,6 +112,65 @@ Author: #sys.inputs.at("author", default: "")
       );
       expect(pdf, isNotEmpty);
       expect(pdf.sublist(0, 4), equals([0x25, 0x50, 0x44, 0x46]));
+    });
+  });
+
+  // ── TypstCompiler (persistent) ────────────────────────────────────────────
+
+  group('TypstCompiler', () {
+    late TypstCompiler compiler;
+
+    setUp(() async {
+      compiler = await TypstCompiler.create(
+        fonts: [FontSource.asset('assets/fonts/Roboto-Regular.ttf')],
+        files: [
+          ExtraFileSource.bytes(
+            'part.typ',
+            Uint8List.fromList(utf8.encode('Included part')),
+          ),
+        ],
+      );
+    });
+
+    tearDown(() => compiler.dispose());
+
+    test('compiles repeatedly with the same instance', () async {
+      for (var i = 0; i < 3; i++) {
+        final pdf = await compiler.compileString(
+          template: '= Run #sys.inputs.at("i")\n#include "part.typ"',
+          inputs: {'i': '$i'},
+        );
+        expect(pdf.sublist(0, 4), equals([0x25, 0x50, 0x44, 0x46]));
+      }
+    });
+
+    test('removed files are no longer resolved', () async {
+      expect(await compiler.removeFile('part.typ'), isTrue);
+      await expectLater(
+        compiler.compileString(template: '#include "part.typ"'),
+        throwsA(anything),
+      );
+    });
+
+    test('concurrent compilations all succeed', () async {
+      final pdfs = await Future.wait([
+        for (var i = 0; i < 4; i++)
+          compiler.compileString(template: '= Doc $i'),
+      ]);
+      expect(pdfs, everyElement(isNotEmpty));
+    });
+
+    test('compiles asset templates', () async {
+      final pdf = await compiler.compileAsset(
+        assetPath: 'assets/templates/test.typ',
+      );
+      expect(pdf, isNotEmpty);
+    });
+
+    test('dispose frees the instance', () async {
+      final c = await TypstCompiler.create();
+      c.dispose();
+      expect(c.isDisposed, isTrue);
     });
   });
 }

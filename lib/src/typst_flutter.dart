@@ -1,13 +1,17 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:typst_flutter/src/extra_file_source.dart';
-import 'package:typst_flutter/src/font_source.dart';
-import 'package:typst_flutter/src/rust/frb_generated.dart';
+import 'extra_file_source.dart';
+import 'font_source.dart';
+import 'rust/frb_generated.dart';
+import 'typst_compiler.dart';
 
 import 'rust/api/typst_compiler.dart' as rust;
 
+/// One-shot compilation helpers.
+///
+/// For repeated compilations (e.g. live preview), use [TypstCompiler], which
+/// keeps fonts and Typst's incremental cache between calls.
 class TypstFlutter {
   TypstFlutter._();
 
@@ -23,14 +27,10 @@ class TypstFlutter {
     List<FontSource> fonts = const [],
     List<ExtraFileSource> extraFiles = const [],
   }) async {
-    final loadedFonts = await Future.wait(fonts.map((f) => f.load()));
-
-    final loadedExtras = await Future.wait(
-      extraFiles.map(
-        (f) async =>
-            rust.TypstFileInput(path: f.path, data: await f.loadBytes()),
-      ),
-    );
+    final (loadedFonts, loadedExtras) = await (
+      loadFonts(fonts),
+      loadExtraFiles(extraFiles),
+    ).wait;
 
     final result = await rust.compile(
       template: template,
@@ -38,17 +38,13 @@ class TypstFlutter {
       fonts: loadedFonts,
       extraFiles: loadedExtras,
     );
-
-    for (final w in result.warnings) {
-      debugPrint('[typst] $w');
-    }
-    return result.pdfBytes;
+    return takePdf(result);
   }
 
   /// Compiles a Typst template from a string.
   ///
   /// [template]   — content of the .typ file as a string
-  /// [inputs]     — Map that will be serialized to JSON and injected into the template
+  /// [inputs]     — exposed to the template as `sys.inputs`
   /// [fonts]      — list of [FontSource] containing fonts (.ttf/.otf)
   /// [extraFiles] — list of [ExtraFileSource] for extra files referenced in the template
   static Future<Uint8List> compileString({
@@ -66,7 +62,7 @@ class TypstFlutter {
   /// Compiles a Typst template from a Flutter asset.
   ///
   /// [assetPath]  — path to the .typ file in the Flutter assets
-  /// [inputs]     — Map that will be serialized to JSON and injected into the template
+  /// [inputs]     — exposed to the template as `sys.inputs`
   /// [fonts]      — list of [FontSource] containing fonts (.ttf/.otf)
   /// [extraFiles] — list of [ExtraFileSource] for extra files referenced in the template
   static Future<Uint8List> compileAsset({
@@ -87,7 +83,7 @@ class TypstFlutter {
   /// Compiles a Typst template from a [File].
   ///
   /// [file]       — the .typ [File] to compile
-  /// [inputs]     — Map that will be serialized to JSON and injected into the template
+  /// [inputs]     — exposed to the template as `sys.inputs`
   /// [fonts]      — list of [FontSource] containing fonts (.ttf/.otf)
   /// [extraFiles] — list of [ExtraFileSource] for extra files referenced in the template
   static Future<Uint8List> compileFile({

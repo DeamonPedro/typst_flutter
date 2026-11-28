@@ -34,10 +34,10 @@ dependencies:
   typst_flutter:
     path: ../
 
-  pdfrx: ^1.0.82
+  pdfrx: ^3.2.0
   path_provider: ^2.1.5
 
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
 
 dev_dependencies:
   flutter_test:

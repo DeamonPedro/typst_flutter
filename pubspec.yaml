@@ -1,6 +1,6 @@
 name: typst_flutter
-description: "A new Flutter FFI plugin project."
-version: 0.1.0
+description: "Compile Typst documents to PDF in Flutter via a native Rust engine."
+version: 0.2.0
 homepage:
 
 environment:
@@ -10,12 +10,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_rust_bridge: 2.11.1
-  plugin_platform_interface: ^2.0.2
+  flutter_rust_bridge: 2.13.0
 
 dev_dependencies:
-  ffi: ^2.1.3
-  ffigen: ^20.1.1
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

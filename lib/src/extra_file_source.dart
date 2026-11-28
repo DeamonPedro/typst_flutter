@@ -23,12 +23,15 @@ class _AssetExtraFileSource extends ExtraFileSource {
   const _AssetExtraFileSource(this.assetPath, {this.typstPath});
 
   @override
-  String get path => typstPath ?? assetPath.split('/').last;
+  String get path =>
+      typstPath ?? assetPath.substring(assetPath.lastIndexOf('/') + 1);
 
   @override
   Future<Uint8List> loadBytes() async {
     final data = await rootBundle.load(assetPath);
-    return data.buffer.asUint8List();
+    // Respect the view's offset/length: the ByteData may be a window into a
+    // larger buffer.
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 }
 
@@ -40,7 +43,7 @@ class _BytesExtraFileSource extends ExtraFileSource {
   const _BytesExtraFileSource(this.path, this.bytes);
 
   @override
-  Future<Uint8List> loadBytes() async => bytes;
+  Future<Uint8List> loadBytes() => Future.value(bytes);
 }
 
 class _FileExtraFileSource extends ExtraFileSource {
@@ -50,8 +53,8 @@ class _FileExtraFileSource extends ExtraFileSource {
   _FileExtraFileSource(this.file, {this.typstPath});
 
   @override
-  String get path => typstPath ?? file.path.split('/').last;
+  String get path => typstPath ?? file.uri.pathSegments.last;
 
   @override
-  Future<Uint8List> loadBytes() async => await file.readAsBytes();
+  Future<Uint8List> loadBytes() => file.readAsBytes();
 }

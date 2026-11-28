@@ -8,7 +8,8 @@ A Flutter FFI plugin for compiling [Typst](https://typst.app/) templates to PDF.
 - Pass dynamic data via `sys.inputs`
 - Load fonts from Flutter assets
 - Load template files from assets
-- Works on Android, iOS, Linux, macOS, Windows, and Web
+- Persistent compiler with incremental cache for fast recompiles (live preview)
+- Works on Linux, macOS and Windows
 
 ## Usage
 
@@ -56,7 +57,43 @@ final pdf = await TypstFlutter.compileString(
 );
 ```
 
+### Recompiling Often (Persistent Compiler)
+
+For repeated compilations, such as a live preview, create a `TypstCompiler` once and reuse it.
+Fonts are parsed a single time, extra files stay registered and Typst's incremental cache is
+kept between calls, so a recompile is several times faster than `TypstFlutter.compileString()`.
+
+```dart
+final compiler = await TypstCompiler.create(
+  fonts: [FontSource.asset('assets/fonts/Roboto-Regular.ttf')],
+  files: [ExtraFileSource.asset('assets/images/logo.png')],
+);
+
+final pdf = await compiler.compileString(
+  template: '#image("logo.png")\n= #sys.inputs.at("title")',
+  inputs: {'title': 'Draft 1'},
+);
+
+await compiler.setFiles([ExtraFileSource.bytes('data.json', jsonBytes)]);
+await compiler.removeFile('logo.png');
+
+compiler.dispose(); // when no longer needed
+```
+
 ## API
+
+### `TypstCompiler`
+
+| Member | Description |
+|--------|-------------|
+| `TypstCompiler.create({fonts, files})` | Creates a reusable compiler |
+| `compileString({template, inputs})` | Compiles a template string to PDF |
+| `compileAsset({assetPath, inputs})` | Compiles a template from a Flutter asset |
+| `compileFile({file, inputs})` | Compiles a template from a `File` |
+| `setFiles(files)` / `removeFile(path)` / `clearFiles()` | Manage extra files (images, data, `.typ` includes) |
+| `dispose()` | Frees the native compiler |
+
+Compilations on the same instance are serialized.
 
 ### `TypstFlutter.compileString()`
 

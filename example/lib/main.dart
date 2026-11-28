@@ -71,8 +71,15 @@ The document was compiled successfully.
   String? _error;
   bool _isLoading = false;
 
+  // Created once and reused: fonts are parsed a single time and Typst's
+  // incremental cache makes recompiling much faster.
+  final Future<TypstCompiler> _compiler = TypstCompiler.create(
+    fonts: [FontSource.asset('assets/fonts/Roboto-Regular.ttf')],
+  );
+
   @override
   void dispose() {
+    _compiler.then((c) => c.dispose());
     _templateController.dispose();
     _inputsController.dispose();
     super.dispose();
@@ -90,17 +97,19 @@ The document was compiled successfully.
         inputs = Map<String, String>.from(jsonDecode(_inputsController.text));
       }
 
-      final pdf = await TypstFlutter.compileString(
+      final compiler = await _compiler;
+      final pdf = await compiler.compileString(
         template: _templateController.text,
         inputs: inputs,
-        fonts: [FontSource.asset('assets/fonts/Roboto-Regular.ttf')],
       );
 
+      if (!mounted) return;
       setState(() {
         _pdfBytes = pdf;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _isLoading = false;
@@ -256,7 +265,9 @@ The document was compiled successfully.
     return PdfViewer.data(
       _pdfBytes!,
       sourceName: 'document.pdf',
-      params: const PdfViewerParams(enableTextSelection: true),
+      params: const PdfViewerParams(
+        textSelectionParams: PdfTextSelectionParams(),
+      ),
     );
   }
 }

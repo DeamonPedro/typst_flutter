@@ -26,7 +26,9 @@ class _AssetFontSource extends FontSource {
   @override
   Future<Uint8List> load() async {
     final data = await rootBundle.load(assetPath);
-    return data.buffer.asUint8List();
+    // Respect the view's offset/length: the ByteData may be a window into a
+    // larger buffer.
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 }
 
@@ -38,7 +40,7 @@ class _BytesFontSource extends FontSource {
   const _BytesFontSource(this.bytes, {String? typstPath}) : path = typstPath;
 
   @override
-  Future<Uint8List> load() async => bytes;
+  Future<Uint8List> load() => Future.value(bytes);
 }
 
 class _FileFontSource extends FontSource {
@@ -47,8 +49,8 @@ class _FileFontSource extends FontSource {
   final String? path;
 
   _FileFontSource(this.file, {String? typstPath})
-    : path = typstPath ?? file.path.split('/').last;
+    : path = typstPath ?? file.uri.pathSegments.last;
 
   @override
-  Future<Uint8List> load() async => file.readAsBytes();
+  Future<Uint8List> load() => file.readAsBytes();
 }
